@@ -3,7 +3,7 @@ import './App.css'
 
 // Layouts principales.
 import MainLayout from './layouts/MainLayout/MainLayout'
-import AdminLayout from './layouts/AdminLayout/AdminLayout'
+import AdminLayout, { SoloAdministrador } from './layouts/AdminLayout/AdminLayout'
 
 // Páginas públicas.
 import Inicio from './pages/inicio'
@@ -23,6 +23,8 @@ import ProductosAdmin from './pages/admin/productos-admin'
 import ProductoForm from './pages/admin/producto-form'
 import UsuariosAdmin from './pages/admin/usuarios-admin'
 import UsuarioForm from './pages/admin/usuario-form'
+import Pedidos from './pages/pedidos'
+import ContactosAdmin from './pages/admin/contactos-admin'
 
 function App() {
   return (
@@ -33,6 +35,7 @@ function App() {
         <Route path="/productos" element={<Productos />} />
         <Route path="/producto/:id" element={<ProductoDetalle />} />
         <Route path="/carrito" element={<Carrito />} />
+        <Route path="/mis-pedidos" element={<Pedidos />} />
         <Route path="/blogs" element={<Blogs />} />
         <Route path="/blog/:id" element={<BlogDetalles />} />
         <Route path="/contacto" element={<Contacto />} />
@@ -46,12 +49,14 @@ function App() {
       {/* Panel administrativo y sus páginas internas. */}
       <Route path="/admin" element={<AdminLayout />}>
         <Route index element={<Admin />} />
-        <Route path="productos" element={<ProductosAdmin />} />
-        <Route path="productos/nuevo" element={<ProductoForm />} />
-        <Route path="productos/:id" element={<ProductoForm />} />
-        <Route path="usuarios" element={<UsuariosAdmin />} />
-        <Route path="usuarios/nuevo" element={<UsuarioForm />} />
-        <Route path="usuarios/:id" element={<UsuarioForm />} />
+        <Route path="pedidos" element={<Pedidos administracion />} />
+        <Route path="productos" element={<SoloAdministrador><ProductosAdmin /></SoloAdministrador>} />
+        <Route path="productos/nuevo" element={<SoloAdministrador><ProductoForm /></SoloAdministrador>} />
+        <Route path="productos/:id" element={<SoloAdministrador><ProductoForm /></SoloAdministrador>} />
+        <Route path="usuarios" element={<SoloAdministrador><UsuariosAdmin /></SoloAdministrador>} />
+        <Route path="usuarios/nuevo" element={<SoloAdministrador><UsuarioForm /></SoloAdministrador>} />
+        <Route path="usuarios/:id" element={<SoloAdministrador><UsuarioForm /></SoloAdministrador>} />
+        <Route path="contacto" element={<SoloAdministrador><ContactosAdmin /></SoloAdministrador>} />
       </Route>
 
       {/* Redirige las rutas inexistentes al inicio. */}

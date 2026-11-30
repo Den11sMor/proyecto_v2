@@ -1,102 +1,68 @@
-import { useState } from 'react'
-import { Link } from 'react-router'
+import { useEffect, useState } from 'react'
+import { Link, useNavigate } from 'react-router'
+import useStoredValue from '../hooks/useStoredValue'
+import useAuth from '../hooks/useAuth'
+import { STORAGE_KEYS } from '../utils/constants'
+import { obtenerCarrito, sincronizarCarrito, actualizarCantidadCarrito, eliminarDelCarrito, vaciarCarrito, calcularImportes } from '../services/carritoService'
+import { crearPedido } from '../services/pedidosService'
+import CartItem from '../components/cart/CartItem'
+import CartSummary from '../components/cart/CartSummary'
 
-// Página del carrito de compras.
-function Carrito() {
-  // Estado provisional para controlar el carrito en esta página.
-  const [productos] = useState([])
-
-  // Calcula el subtotal usando el precio y la cantidad de cada producto.
-  const subtotal = productos.reduce((acumulado, producto) => {
-    const precio = Number(producto.precio) || 0
-    const cantidad = Number(producto.cantidad) || 0
-
-    return acumulado + precio * cantidad
-  }, 0)
-
-  // Calcula el IVA incluido como referencia para el resumen.
-  const iva = Math.round(subtotal * 0.19)
-  const total = subtotal + iva
-
-  // Formatea los valores como pesos chilenos.
-  const formatoCLP = (valor) =>
-    valor.toLocaleString('es-CL', {
-      style: 'currency',
-      currency: 'CLP',
-      maximumFractionDigits: 0,
-    })
-
-  // Ejecuta una simulación de compra si hay productos.
-  function comprar() {
-    if (productos.length === 0) {
-      alert('Tu carrito está vacío.')
-      return
-    }
-
-    alert('Compra simulada correctamente.')
+export default function Carrito() {
+  const guardados = useStoredValue(STORAGE_KEYS.CART)
+  const productos = Array.isArray(guardados) ? guardados : obtenerCarrito()
+  const { autenticado, cargando } = useAuth()
+  const navigate = useNavigate()
+  const [mensaje, setMensaje] = useState('')
+  const [ocupado, setOcupado] = useState(false)
+  const [verificando, setVerificando] = useState(true)
+  const [entrega, setEntrega] = useState({ tipoEntrega: 'RETIRO', direccion: '' })
+  useEffect(() => {
+    let activo = true
+    sincronizarCarrito().catch((error) => { if (activo) setMensaje(error.message) })
+      .finally(() => { if (activo) setVerificando(false) })
+    return () => { activo = false }
+  }, [])
+  // Espera los cambios de cantidad para mostrar exactamente los datos aceptados por el servicio.
+  const ejecutar = async (accion) => {
+    setOcupado(true)
+    setMensaje('')
+    try { await accion() } catch (error) { setMensaje(error.message) }
+    finally { setOcupado(false) }
   }
-
-  return (
-    <>
-      {/* Encabezado de la página del carrito. */}
-      <main className="pagina-carrito">
-        <h1 className="titulo-pagina">Carrito de compras</h1>
-
-        {/* Enlace para volver a revisar los productos. */}
-        <p>
-          <Link to="/productos">Seguir comprando</Link>
-        </p>
-
-        {/* Lista de productos agregados. */}
-        <section className="lista-carrito">
-          {productos.length === 0 ? (
-            <p className="productos-mensaje-vacio">
-              Tu carrito está vacío.
-            </p>
-          ) : (
-            productos.map((producto) => (
-              <article
-                className="item-carrito"
-                key={producto.id}
-              >
-                <img
-                  src={producto.imagen || '/img/producto-sin-imagen.png'}
-                  alt={producto.nombre || 'Producto'}
-                />
-
-                <div>
-                  <h2>{producto.nombre || 'Producto sin nombre'}</h2>
-                  <p>Precio: {formatoCLP(Number(producto.precio) || 0)}</p>
-                  <p>Cantidad: {producto.cantidad}</p>
-                </div>
-              </article>
-            ))
-          )}
-        </section>
-
-        {/* Resumen de la compra. */}
-        <section className="totales">
-          <h2>Resumen de compra</h2>
-
-          <p>
-            Subtotal: <strong>{formatoCLP(subtotal)}</strong>
-          </p>
-
-          <p>
-            IVA (19%): <strong>{formatoCLP(iva)}</strong>
-          </p>
-
-          <p>
-            Total: <strong>{formatoCLP(total)}</strong>
-          </p>
-
-          <button type="button" onClick={comprar}>
-            Comprar
-          </button>
-        </section>
-      </main>
-    </>
-  )
+  // Una compra se confirma solo después del POST exitoso. Un error conserva el carrito.
+  const comprar = async (event) => {
+    event.preventDefault()
+    if (!autenticado) { navigate('/login', { state: { desde: '/carrito' } }); return }
+    await ejecutar(async () => {
+      const pedido = await crearPedido(productos, entrega)
+      vaciarCarrito()
+      navigate('/mis-pedidos', { state: { confirmado: pedido.id } })
+    })
+  }
+  const invalidos = productos.some((producto) => producto.noDisponible || producto.cantidad > producto.stock)
+  return <main className="pagina-carrito">
+    <h1>Carrito de compras</h1><Link to="/productos">Seguir comprando</Link>
+    {mensaje && <p className="error" role="alert">{mensaje}</p>}
+    {verificando && <p role="status">Comprobando precios y existencias…</p>}
+    <section className="lista-carrito" aria-label="Productos en el carrito">
+      {productos.length ? productos.map((producto) => <CartItem key={producto.id} producto={producto} ocupado={ocupado || verificando}
+        onCantidad={(cantidad) => ejecutar(() => actualizarCantidadCarrito(producto.id, cantidad))}
+        onEliminar={() => ejecutar(() => eliminarDelCarrito(producto.id))} />) : <p>Tu carrito está vacío.</p>}
+    </section>
+    {!!productos.length && <button disabled={ocupado} onClick={() => ejecutar(vaciarCarrito)}>Vaciar carrito</button>}
+    <CartSummary importes={calcularImportes(productos)} />
+    {!!productos.length && <section className="formulario-container"><h2>Confirmar pedido</h2>
+      <p>El stock y el total definitivo se comprueban al confirmar. El pedido se registra pendiente de pago.</p>
+      <form onSubmit={comprar}>
+        <label htmlFor="tipo-entrega">Forma de entrega</label>
+        <select id="tipo-entrega" value={entrega.tipoEntrega} onChange={(e) => setEntrega({ ...entrega, tipoEntrega: e.target.value })}>
+          <option value="RETIRO">Retiro en tienda</option><option value="DESPACHO">Despacho</option>
+        </select>
+        {entrega.tipoEntrega === 'DESPACHO' && <><label htmlFor="direccion-entrega">Dirección de despacho</label>
+          <input id="direccion-entrega" maxLength={300} required value={entrega.direccion} onChange={(e) => setEntrega({ ...entrega, direccion: e.target.value })} /></>}
+        <button disabled={ocupado || verificando || cargando || invalidos} type="submit">{ocupado ? 'Procesando…' : autenticado ? 'Confirmar pedido' : 'Iniciar sesión para comprar'}</button>
+      </form>
+    </section>}
+  </main>
 }
-
-export default Carrito

@@ -2,119 +2,70 @@ import { STORAGE_KEYS } from '../utils/constants'
 import { getStorageItem, setStorageItem } from '../utils/storage'
 import { obtenerProductoPorId } from './productosService'
 
-// Convierte el valor del formulario y rechaza ceros, negativos y cantidades fraccionarias.
 const cantidadValida = (valor) => {
   const cantidad = Number(valor)
-  if (!Number.isInteger(cantidad) || cantidad < 1) {
-    throw new Error('La cantidad debe ser un entero mayor que cero.')
-  }
+  if (!Number.isInteger(cantidad) || cantidad < 1) throw new Error('La cantidad debe ser un entero mayor que cero.')
   return cantidad
 }
-
-// Comprueba la cantidad solicitada contra las existencias del catálogo actual.
 const validarStock = (producto, cantidad) => {
-  if (!producto || cantidad > Number(producto.stock)) {
-    throw new Error('No hay suficiente stock disponible.')
-  }
+  if (!producto || cantidad > Number(producto.stock)) throw new Error('No hay suficiente stock disponible.')
 }
-
-// Lee el carrito guardado.
 export const obtenerCarrito = () => {
-  const carrito = getStorageItem(STORAGE_KEYS.CART, [])
-  return Array.isArray(carrito) ? carrito : []
+  const datos = getStorageItem(STORAGE_KEYS.CART, [])
+  return Array.isArray(datos) ? datos : []
 }
-
-// Guarda los cambios del carrito.
 const guardarCarrito = (carrito) => {
   if (!setStorageItem(STORAGE_KEYS.CART, carrito)) throw new Error('No se pudo guardar el carrito.')
   return carrito
 }
 
-// Agrega un producto o aumenta su cantidad.
-export const agregarAlCarrito = (producto, cantidad = 1) => {
-  if (!producto?.id) {
-    throw new Error('El producto no es válido.')
-  }
-
-  const actual = obtenerProductoPorId(producto.id)
+// Consulta el stock real antes de agregar y cuenta las unidades que ya estaban en el carrito.
+export async function agregarAlCarrito(producto, cantidad = 1) {
+  if (!producto?.id) throw new Error('El producto no es válido.')
+  const unidades = cantidadValida(cantidad)
+  const actual = await obtenerProductoPorId(producto.id)
   const carrito = obtenerCarrito()
-  const cantidadAgregar = cantidadValida(cantidad)
-  const existente = carrito.find(
-    (item) => String(item.id) === String(producto.id),
-  )
-
-  let nuevoCarrito
-  // Cuenta también lo que ya estaba agregado para no superar el stock con varios clics.
-  validarStock(actual, cantidadAgregar + (existente?.cantidad || 0))
-
-  if (existente) {
-    nuevoCarrito = carrito.map((item) =>
-      String(item.id) === String(producto.id)
-        ? { ...item, cantidad: (Number(item.cantidad) || 1) + cantidadAgregar }
-        : item,
-    )
-  } else {
-    nuevoCarrito = [
-      ...carrito,
-      { ...actual, cantidad: cantidadAgregar },
-    ]
-  }
-
-  return guardarCarrito(nuevoCarrito)
+  const existente = carrito.find((item) => String(item.id) === String(actual.id))
+  const acumulada = unidades + (existente?.cantidad || 0)
+  validarStock(actual, acumulada)
+  return guardarCarrito(existente
+    ? carrito.map((item) => item.id === actual.id ? { ...actual, cantidad: acumulada } : item)
+    : [...carrito, { ...actual, cantidad: unidades }])
 }
 
-// Cambia la cantidad de un producto.
-export const actualizarCantidadCarrito = (id, cantidad) => {
-  const nuevaCantidad = Number(cantidad)
-
-  if (!Number.isInteger(nuevaCantidad) || nuevaCantidad < 1) {
-    throw new Error('La cantidad debe ser un entero mayor que cero.')
-  }
-
-  if (!obtenerCarrito().some((item) => String(item.id) === String(id))) throw new Error('Producto no encontrado en el carrito.')
-  validarStock(obtenerProductoPorId(id), nuevaCantidad)
-
-  const carrito = obtenerCarrito().map((item) =>
-    String(item.id) === String(id)
-      ? { ...item, cantidad: nuevaCantidad }
-      : item,
-  )
-
-  return guardarCarrito(carrito)
+// Vuelve a consultar el producto: otra compra puede haber cambiado su precio o existencias.
+export async function actualizarCantidadCarrito(id, cantidad) {
+  const unidades = cantidadValida(cantidad)
+  const actual = await obtenerProductoPorId(id)
+  const carrito = obtenerCarrito()
+  if (!carrito.some((item) => String(item.id) === String(id))) throw new Error('Producto no encontrado en el carrito.')
+  validarStock(actual, unidades)
+  return guardarCarrito(carrito.map((item) => String(item.id) === String(id) ? { ...actual, cantidad: unidades } : item))
 }
 
-// Elimina un producto del carrito.
-export const eliminarDelCarrito = (id) => {
-  const carrito = obtenerCarrito().filter(
-    (item) => String(item.id) !== String(id),
-  )
-
-  return guardarCarrito(carrito)
+// Actualiza precios y disponibilidad al abrir la página, sin borrar artículos silenciosamente.
+export async function sincronizarCarrito() {
+  const original = obtenerCarrito()
+  const revisado = await Promise.all(original.map(async (item) => {
+    try {
+      const actual = await obtenerProductoPorId(item.id)
+      return { ...actual, cantidad: item.cantidad, noDisponible: false }
+    } catch (error) {
+      if (error.status === 404) return { ...item, stock: 0, noDisponible: true }
+      throw error
+    }
+  }))
+  // No pisa cambios realizados mientras las consultas estaban pendientes.
+  if (JSON.stringify(original) === JSON.stringify(obtenerCarrito())) guardarCarrito(revisado)
+  return obtenerCarrito()
 }
-
-// Vacía el carrito.
+export const eliminarDelCarrito = (id) => guardarCarrito(obtenerCarrito().filter((item) => String(item.id) !== String(id)))
 export const vaciarCarrito = () => guardarCarrito([])
-
-// Suma unidades, no filas: dos martillos y un taladro muestran un contador de 3.
-export const obtenerCantidadCarrito = () =>
-  obtenerCarrito().reduce(
-    (total, item) => total + (Number(item.cantidad) || 0),
-    0,
-  )
-
-// Calcula el importe de los productos.
-export const obtenerSubtotalCarrito = () =>
-  obtenerCarrito().reduce(
-    (total, item) =>
-      total +
-      (Number(item.precio) || 0) * (Number(item.cantidad) || 0),
-    0,
-  )
-
-// Los precios del catálogo son precios finales con IVA incluido.
+export const obtenerCantidadCarrito = () => obtenerCarrito().reduce((suma, item) => suma + Number(item.cantidad), 0)
+export const obtenerSubtotalCarrito = () => calcularImportes().total
+// Los precios incluyen IVA: se separa el neto sin cobrar dos veces el impuesto.
 export const calcularImportes = (carrito = obtenerCarrito()) => {
   const total = carrito.reduce((suma, item) => suma + Number(item.precio) * Number(item.cantidad), 0)
-  // Divide el precio final por 1,19 para separar el neto; no vuelve a sumar IVA al total.
   const neto = Math.round(total / 1.19)
   return { subtotal: total, neto, iva: total - neto, total }
 }

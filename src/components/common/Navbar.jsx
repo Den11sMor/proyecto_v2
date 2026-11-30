@@ -16,9 +16,11 @@ const enlaces = [
 // Barra de navegación de la tienda.
 function Navbar() {
   // Escucha el carrito para refrescar el contador sin recargar la página.
-  useStoredValue(STORAGE_KEYS.CART)
-  const cantidadCarrito = obtenerCantidadCarrito()
-  const { usuario, esAdministrador, cerrarSesion } = useAuth()
+  const carritoGuardado = useStoredValue(STORAGE_KEYS.CART)
+  const cantidadCarrito = Array.isArray(carritoGuardado)
+    ? carritoGuardado.reduce((total, item) => total + (Number(item.cantidad) || 0), 0)
+    : obtenerCantidadCarrito()
+  const { usuario, esPersonal, cerrarSesion } = useAuth()
 
   return (
     <nav className="main-nav" aria-label="Navegación principal">
@@ -46,7 +48,8 @@ function Navbar() {
         {usuario ? usuario.nombre : 'Mi cuenta'}
       </NavLink>
 
-      {esAdministrador && <NavLink className="nav-link" to="/admin">Administración</NavLink>}
+      {usuario && <NavLink className="nav-link" to="/mis-pedidos">Mis pedidos</NavLink>}
+      {esPersonal && <NavLink className="nav-link" to="/admin">Administración</NavLink>}
       {usuario && <button type="button" onClick={cerrarSesion}>Cerrar sesión</button>}
 
       {/* El espacio entre el nombre y el contador se controla con CSS. */}

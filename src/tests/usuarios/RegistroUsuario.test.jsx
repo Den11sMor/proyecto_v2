@@ -1,24 +1,26 @@
 import { it, expect } from 'vitest'
 import { registrarUsuario } from '../../services/authService'
-import { obtenerUsuarios, actualizarUsuario, eliminarUsuario } from '../../services/usuariosService'
-import { usuario } from '../fixtures'
+import { registro, usuario } from '../fixtures'
+import { mockApi } from '../fetchResponses'
 
-it('registra un cliente sin permitir que el registro público asigne administración', () => {
-  const nuevo = registrarUsuario({ ...usuario, rol: 'admin' })
-  expect(nuevo.rol).toBe('cliente')
-  expect(obtenerUsuarios()).toHaveLength(1)
+it('registra un cliente sin permitir que el registro público asigne administración', async () => {
+  const { peticiones } = mockApi({ method: 'POST', path: '/auth/register', status: 201, body: { ...usuario, rol: 'CLIENTE' } })
+  await expect(registrarUsuario({ ...registro, rol: 'admin' })).resolves.toMatchObject({ correo: usuario.correo, rol: 'cliente' })
+  expect(peticiones[0].body).toMatchObject({ nombre: registro.nombre, apellidos: registro.apellidos, correo: registro.correo, password: registro.password })
+  expect(peticiones[0].body).not.toHaveProperty('rol', 'admin')
+  expect(peticiones[0].body).not.toHaveProperty('rol', 'ADMIN')
+  expect(peticiones[0].headers.has('Authorization')).toBe(false)
+  expect(localStorage.length).toBe(0)
 })
-it('rechaza correo duplicado normalizado y RUN inválido', () => {
-  registrarUsuario(usuario)
-  expect(() => registrarUsuario({ ...usuario, run: '111111111', correo: ' ANA@gmail.com ' })).toThrow(/correo/)
-  expect(() => registrarUsuario({ ...usuario, run: '123456789' })).toThrow(/RUN/)
+
+it('rechaza correo duplicado normalizado con HTTP 409', async () => {
+  const { peticiones } = mockApi({ method: 'POST', path: '/auth/register', status: 409, body: { mensaje: 'Este correo ya está registrado.' } })
+  await expect(registrarUsuario({ ...registro, correo: ' ANA@GMAIL.COM ' })).rejects.toMatchObject({ status: 409, message: 'Este correo ya está registrado.' })
+  expect(peticiones[0].body.correo).toBe(usuario.correo)
 })
-it('rechaza contraseña corta y campos de dirección vacíos', () => {
-  expect(() => registrarUsuario({ ...usuario, password: '12' })).toThrow(/contraseña/)
-  expect(() => registrarUsuario({ ...usuario, direccion: '' })).toThrow(/dirección/)
-})
-it('actualiza usuarios conservando los demás campos y los elimina', () => {
-  const u = registrarUsuario(usuario)
-  expect(actualizarUsuario(u.id, { nombre: 'Ana María' })).toMatchObject({ nombre: 'Ana María', correo: usuario.correo, rol: 'cliente' })
-  eliminarUsuario(u.id); expect(obtenerUsuarios()).toHaveLength(0)
+
+it('propaga validación HTTP de registro sin almacenar el usuario', async () => {
+  mockApi({ method: 'POST', path: '/auth/register', status: 400, body: { mensaje: 'Datos de registro inválidos.' } })
+  await expect(registrarUsuario(registro)).rejects.toMatchObject({ status: 400, message: 'Datos de registro inválidos.' })
+  expect(localStorage.length).toBe(0)
 })

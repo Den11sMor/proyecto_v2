@@ -8,11 +8,11 @@ export default defineConfig({
   reporter: [['list'], ['html', { outputFolder: 'evidencia/reporte-navegador', open: 'never' }], ['json', { outputFile: 'evidencia/resultados-navegador.json' }]],
   outputDir: 'evidencia/resultados',
   use: {
-    baseURL: 'http://127.0.0.1:5180',
+    baseURL: 'http://127.0.0.1:5178',
     viewport: { width: 1280, height: 900 },
     screenshot: 'on',
     trace: 'retain-on-failure',
-    channel: process.env.PLAYWRIGHT_CHANNEL || undefined,
+    channel: process.env.PLAYWRIGHT_CHANNEL || 'chrome',
   },
-  webServer: { command: 'pnpm dev --host 127.0.0.1 --port 5180 --strictPort', url: 'http://127.0.0.1:5180', reuseExistingServer: !process.env.CI },
+  webServer: { command: 'node node_modules/vite/bin/vite.js --host 127.0.0.1 --port 5178 --strictPort', url: 'http://127.0.0.1:5178', reuseExistingServer: !process.env.CI },
 })

@@ -1,92 +1,19 @@
-import { STORAGE_KEYS } from '../utils/constants'
-import { validarUsuario } from '../utils/validations'
-import {
-  getStorageItem,
-  setStorageItem,
-} from '../utils/storage'
+import { apiRequest } from './api'
 
-// Obtiene los usuarios guardados localmente.
-const leerUsuarios = () => {
-  const usuarios = getStorageItem(STORAGE_KEYS.USERS, [])
-  return Array.isArray(usuarios) ? usuarios : []
+export const normalizarRol = (rol) => ({ administrador: 'admin', admin: 'admin', vendedor: 'vendedor', cliente: 'cliente' })[String(rol || '').toLowerCase()] || 'cliente'
+export const normalizarUsuario = (usuario) => usuario ? { ...usuario, rol: normalizarRol(usuario.rol) } : null
+
+// Envía únicamente los campos aceptados por la API; el servidor valida roles y contraseñas.
+const preparar = (datos) => {
+  const campos = ['nombre', 'apellidos', 'correo', 'password', 'activo', 'run', 'region', 'comuna', 'direccion']
+  const cuerpo = Object.fromEntries(campos.filter((campo) => datos[campo] !== undefined).map((campo) => [campo, datos[campo]]))
+  if (!cuerpo.password) delete cuerpo.password
+  if (datos.rol !== undefined) cuerpo.rol = normalizarRol(datos.rol).toUpperCase()
+  return cuerpo
 }
-
-// Unifica los nombres de roles para interpretar Administrador y admin de la misma manera.
-export const normalizarRol = (rol = 'cliente') => ({ administrador: 'admin', admin: 'admin', cliente: 'cliente', vendedor: 'vendedor' })[rol.toLowerCase()] || 'cliente'
-
-// Persiste la lista y notifica a los componentes suscritos al almacenamiento.
-const guardarUsuarios = (usuarios) => {
-  if (!setStorageItem(STORAGE_KEYS.USERS, usuarios)) throw new Error('No se pudieron guardar los usuarios.')
-  return usuarios
-}
-
-// Retorna todos los usuarios registrados.
-export const obtenerUsuarios = () => leerUsuarios()
-
-// Busca un usuario por su ID.
-export const obtenerUsuarioPorId = (id) =>
-  leerUsuarios().find(
-    (usuario) => String(usuario.id) === String(id)
-  ) || null
-
-// Registra un usuario y evita correos duplicados.
-export const crearUsuario = (datos) => {
-  const errores = validarUsuario(datos)
-  if (Object.keys(errores).length) throw new Error(Object.values(errores)[0])
-  const usuarios = leerUsuarios()
-  const correo = datos.correo?.trim().toLowerCase()
-
-  if (!correo) {
-    throw new Error('El correo es obligatorio.')
-  }
-
-  if (
-    usuarios.some(
-      (usuario) => usuario.correo?.toLowerCase() === correo
-    )
-  ) {
-    throw new Error('Este correo ya está registrado.')
-  }
-
-  const nuevoUsuario = {
-    ...datos,
-    id: crypto.randomUUID(),
-    correo,
-    nombre: datos.nombre.trim(),
-    apellidos: datos.apellidos.trim(),
-    rol: normalizarRol(datos.rol),
-    activo: datos.activo !== false,
-  }
-
-  // Guarda la lista actualizada.
-  guardarUsuarios([...usuarios, nuevoUsuario])
-
-  return nuevoUsuario
-}
-
-// Elimina un usuario por su ID.
-export const eliminarUsuario = (id) => {
-  const usuarios = leerUsuarios().filter(
-    (usuario) => String(usuario.id) !== String(id)
-  )
-
-  guardarUsuarios(usuarios)
-  return usuarios
-}
-
-// Edita solo los campos enviados, conserva el id y vuelve a comprobar el correo duplicado.
-export const actualizarUsuario = (id, cambios) => {
-  const usuarios = leerUsuarios()
-  const indice = usuarios.findIndex((u) => String(u.id) === String(id))
-  if (indice < 0) throw new Error('Usuario no encontrado.')
-  const definidos = Object.fromEntries(Object.entries(cambios).filter(([, v]) => v !== undefined))
-  const usuario = { ...usuarios[indice], ...definidos, id: usuarios[indice].id }
-  usuario.correo = usuario.correo?.trim().toLowerCase()
-  usuario.rol = normalizarRol(usuario.rol)
-  const errores = validarUsuario(usuario)
-  if (Object.keys(errores).length) throw new Error(Object.values(errores)[0])
-  if (usuarios.some((u) => u.id !== usuario.id && u.correo.toLowerCase() === usuario.correo)) throw new Error('Este correo ya está registrado.')
-  usuarios[indice] = usuario
-  guardarUsuarios(usuarios)
-  return usuario
-}
+export const obtenerUsuarios = async () => (await apiRequest('/usuarios')).map(normalizarUsuario)
+export const obtenerUsuarioPorId = async (id) => normalizarUsuario(await apiRequest(`/usuarios/${encodeURIComponent(id)}`))
+export const crearUsuario = async (datos) => normalizarUsuario(await apiRequest('/usuarios', { method: 'POST', body: preparar(datos) }))
+export const actualizarUsuario = async (id, datos) => normalizarUsuario(await apiRequest(`/usuarios/${encodeURIComponent(id)}`, { method: 'PATCH', body: preparar(datos) }))
+export const eliminarUsuario = (id) => apiRequest(`/usuarios/${encodeURIComponent(id)}`, { method: 'DELETE' })
+export default { obtenerUsuarios, obtenerUsuarioPorId, crearUsuario, actualizarUsuario, eliminarUsuario }

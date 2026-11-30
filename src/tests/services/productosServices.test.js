@@ -1,42 +1,33 @@
-/* @vitest-environment jsdom */
-import { beforeEach, describe, expect, it } from 'vitest'
-import {
-  actualizarProducto,
-  crearProducto,
-  eliminarProducto,
-  obtenerProductoPorId,
-  obtenerProductos,
-} from '../../services/productosService'
-
-beforeEach(() => {
-  localStorage.clear()
-})
+import { describe, expect, it } from 'vitest'
+import { obtenerProductoPorId, obtenerProductos } from '../../services/productosService'
+import { catalogo, producto } from '../fixtures'
+import { comprobarPeticion, mockApi } from '../fetchResponses'
 
 describe('productosService', () => {
-  it('carga productos iniciales', () => {
-    expect(obtenerProductos().length).toBeGreaterThan(0)
+  it('carga productos desde HTTP sin inicializar semillas locales', async () => {
+    const { peticiones } = mockApi({ path: '/productos', body: catalogo })
+    await expect(obtenerProductos()).resolves.toEqual(catalogo)
+    comprobarPeticion(peticiones[0], { path: '/productos', bearer: null })
+    expect(localStorage.length).toBe(0)
   })
 
-  it('crea, actualiza y elimina un producto', () => {
-    const nuevo = crearProducto({
-      nombre: 'Llave inglesa',
-      categoria: 'Herramientas',
-      precio: 12990,
-      stock: 8,
-      imagen: '/img/productos/martillo_img.jpg',
-      descripcion: 'Llave ajustable de prueba.',
-    })
+  it('envía la búsqueda como parámetro buscar codificado', async () => {
+    const buscar = 'taladro eléctrico & broca'
+    const { peticiones } = mockApi({ path: (url) => url.pathname.endsWith('/productos') && url.searchParams.get('buscar') === buscar, body: [catalogo[1]] })
+    await expect(obtenerProductos(buscar)).resolves.toEqual([catalogo[1]])
+    expect(peticiones[0].url.searchParams.get('buscar')).toBe(buscar)
+    expect([...peticiones[0].url.searchParams.keys()]).toEqual(['buscar'])
+  })
 
-    expect(obtenerProductoPorId(nuevo.id)?.nombre).toBe('Llave inglesa')
+  it('consulta el detalle por id y devuelve el producto del servidor', async () => {
+    const path = '/productos/' + producto.id
+    const { peticiones } = mockApi({ path, body: producto })
+    await expect(obtenerProductoPorId(producto.id)).resolves.toEqual(producto)
+    comprobarPeticion(peticiones[0], { path })
+  })
 
-    actualizarProducto(nuevo.id, {
-      ...nuevo,
-      precio: 13990,
-    })
-
-    expect(obtenerProductoPorId(nuevo.id)?.precio).toBe(13990)
-
-    eliminarProducto(nuevo.id)
-    expect(obtenerProductoPorId(nuevo.id)).toBeNull()
+  it('propaga 404 al consultar un producto ausente', async () => {
+    mockApi({ path: '/productos/ausente', status: 404, body: { mensaje: 'Producto no encontrado.' } })
+    await expect(obtenerProductoPorId('ausente')).rejects.toMatchObject({ status: 404 })
   })
 })

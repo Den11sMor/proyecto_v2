@@ -1,8 +1,10 @@
 {
-  "name": "vite-project",
+  "name": "ferreteria-los-maestros-frontend",
   "private": true,
   "version": "0.0.0",
   "type": "module",
+  "packageManager": "pnpm@11.25.0",
+  "engines": { "node": ">=24.0.0" },
   "scripts": {
     "dev": "vite",
     "build": "vite build",

@@ -11,9 +11,9 @@ function MainLayout() {
       <Navbar />
 
       {/* Contenido de la página seleccionada. */}
-      <main className="main-content">
+      <div className="main-content">
         <Outlet />
-      </main>
+      </div>
 
       <Footer />
     </div>

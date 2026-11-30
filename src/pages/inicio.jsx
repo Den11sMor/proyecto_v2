@@ -1,35 +1,19 @@
 import { Link } from 'react-router'
+import { obtenerProductos } from '../services/productosService'
+import useConsulta from '../hooks/useConsulta'
 
-// Productos destacados de la portada.
-const productosDestacados = [
-  {
-    id: 1,
-    nombre: 'Cinta aisladora',
-    imagen: '/img/productos/cinta_img.jpg',
-  },
-  {
-    id: 2,
-    nombre: 'Destornillador',
-    imagen: '/img/productos/destornillador_img.jpg',
-  },
-  {
-    id: 3,
-    nombre: 'Martillo',
-    imagen: '/img/productos/martillo_img.jpg',
-  },
-  {
-    id: 4,
-    nombre: 'Taladro eléctrico',
-    imagen: '/img/productos/taladro_img.jpg',
-  },
-  {
-    id: 5,
-    nombre: 'Caja de tornillos',
-    imagen: '/img/productos/tornillos_img.jpg',
-  },
-]
+// Sustituye imágenes ausentes sin repetir una alternativa que también falla.
+function usarImagenAlternativa(event) {
+  const imagen = event.currentTarget
+  if (imagen.getAttribute('src') !== '/img/productos/martillo_img.jpg') {
+    imagen.src = '/img/productos/martillo_img.jpg'
+  }
+}
 
+// Presenta la portada y espera el catálogo antes de elegir los destacados.
 function Inicio() {
+  const { datos: productos, cargando, error, cargar } = useConsulta(obtenerProductos, { inicial: [] })
+  const destacados = productos.slice(0, 5)
   return (
     <main className="pagina-inicio">
       {/* Presentación principal de la ferretería. */}
@@ -47,23 +31,43 @@ function Inicio() {
       <section className="productos-destacados">
         <h2 className="titulo-pagina">Productos destacados</h2>
 
-        <div className="productos-grid">
-          {productosDestacados.map((producto) => (
+        {cargando && <p role="status">Cargando productos destacados...</p>}
+        {error && (
+          <div role="alert">
+            <p className="error">{error}</p>
+            <button type="button" onClick={cargar}>Reintentar</button>
+          </div>
+        )}
+        {!cargando && !error && destacados.length === 0 && (
+          <p role="status">No hay productos destacados disponibles.</p>
+        )}
+
+        {!cargando && !error && destacados.length > 0 && <div className="productos-grid">
+          {destacados.map((producto) => (
             <article className="producto-card" key={producto.id}>
               <img
-                src={producto.imagen}
+                src={producto.imagen || '/img/productos/martillo_img.jpg'}
+                onError={usarImagenAlternativa}
                 alt={producto.nombre}
                 loading="lazy"
               />
 
               <h3>{producto.nombre}</h3>
 
+              <p className="precio">
+                {Number(producto.precio || 0).toLocaleString('es-CL', {
+                  style: 'currency',
+                  currency: 'CLP',
+                  maximumFractionDigits: 0,
+                })}
+              </p>
+
               <Link to={`/producto/${producto.id}`}>
                 Ver detalle
               </Link>
             </article>
           ))}
-        </div>
+        </div>}
       </section>
     </main>
   )

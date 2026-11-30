@@ -1,29 +1,30 @@
 import { useMemo, useState } from 'react'
 import ProductList from '../components/products/ProductList'
 import { obtenerProductos } from '../services/productosService'
+import useConsulta from '../hooks/useConsulta'
+
+// Compara palabras sin distinguir mayúsculas ni tildes.
+const normalizar = (valor) => String(valor || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
 
 // Página principal del catálogo de productos.
 function Productos() {
   // Guarda el texto ingresado en el buscador.
   const [busqueda, setBusqueda] = useState('')
 
-  // Obtiene los productos disponibles al iniciar la página.
-  const [productos] = useState(() => {
-    const resultado = obtenerProductos()
-    return Array.isArray(resultado) ? resultado : []
-  })
+  // Consulta todos los productos para buscar también por categoría.
+  const { datos: productos, cargando, error, cargar } = useConsulta(obtenerProductos, { inicial: [] })
 
   // Filtra por nombre o categoría sin modificar la lista original.
   const productosFiltrados = useMemo(() => {
-    const texto = busqueda.trim().toLowerCase()
+    const texto = normalizar(busqueda.trim())
 
     if (!texto) {
       return productos
     }
 
     return productos.filter((producto) => {
-      const nombre = String(producto.nombre || '').toLowerCase()
-      const categoria = String(producto.categoria || '').toLowerCase()
+      const nombre = normalizar(producto.nombre)
+      const categoria = normalizar(producto.categoria)
 
       return nombre.includes(texto) || categoria.includes(texto)
     })
@@ -51,15 +52,26 @@ function Productos() {
           />
         </div>
 
-        {/* Indica cuántos resultados coinciden con la búsqueda. */}
-        <p className="productos-resultados" aria-live="polite">
-          {productosFiltrados.length === 1
-            ? 'Se encontró 1 producto'
-            : `Se encontraron ${productosFiltrados.length} productos`}
-        </p>
+        {cargando && <p role="status">Cargando productos...</p>}
+        {error && (
+          <div role="alert">
+            <p className="error">{error}</p>
+            <button type="button" onClick={cargar}>Reintentar</button>
+          </div>
+        )}
 
-        {/* Muestra las tarjetas del catálogo. */}
-        <ProductList productos={productosFiltrados} />
+        {!cargando && !error && (
+          <>
+            <p className="productos-resultados" aria-live="polite">
+              {productosFiltrados.length === 1
+                ? 'Se encontró 1 producto'
+                : `Se encontraron ${productosFiltrados.length} productos`}
+            </p>
+            {productos.length === 0
+              ? <p role="status">No hay productos disponibles.</p>
+              : <ProductList productos={productosFiltrados} />}
+          </>
+        )}
       </section>
     </main>
   )

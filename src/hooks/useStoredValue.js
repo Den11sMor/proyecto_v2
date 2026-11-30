@@ -1,20 +1,28 @@
-import { useCallback, useSyncExternalStore } from 'react'
+import { useEffect, useState } from 'react'
+import { getStorageItem } from '../utils/storage'
 
-// storage escucha otras pestañas; el evento propio escucha cambios dentro de esta misma pestaña.
-const subscribe = (callback) => {
-  window.addEventListener('storage', callback)
-  window.addEventListener('ferreteria:storage', callback)
-  return () => {
-    // Retira los listeners al desmontar el componente para evitar suscripciones acumuladas.
-    window.removeEventListener('storage', callback)
-    window.removeEventListener('ferreteria:storage', callback)
-  }
-}
+// Mantiene React sincronizado con los cambios hechos al almacenamiento local.
+export default function useStoredValue(key, defaultValue = null) {
+  const [value, setValue] = useState(() => getStorageItem(key, defaultValue))
 
-// Hace que React vuelva a leer una clave cuando cambia su valor en localStorage.
-export default function useStoredValue(key) {
-  // Se compara el texto guardado para mantener estable la lectura mientras no haya cambios.
-  const snapshot = useCallback(() => localStorage.getItem(key), [key])
-  const raw = useSyncExternalStore(subscribe, snapshot, () => null)
-  try { return raw ? JSON.parse(raw) : null } catch { return null }
+  useEffect(() => {
+    const actualizar = (event) => {
+      // El evento personalizado permite refrescar componentes en la misma pestaña.
+      if (!event || !event.detail || event.detail.key === key) {
+        setValue(getStorageItem(key, defaultValue))
+      }
+    }
+    const actualizarDesdeOtraPestana = (event) => {
+      if (event.key === key) setValue(getStorageItem(key, defaultValue))
+    }
+
+    window.addEventListener('ferreteria-storage', actualizar)
+    window.addEventListener('storage', actualizarDesdeOtraPestana)
+    return () => {
+      window.removeEventListener('ferreteria-storage', actualizar)
+      window.removeEventListener('storage', actualizarDesdeOtraPestana)
+    }
+  }, [key, defaultValue])
+
+  return value
 }

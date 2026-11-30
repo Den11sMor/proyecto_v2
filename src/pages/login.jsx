@@ -1,26 +1,51 @@
 import { useState } from 'react'
-import { Link, useNavigate } from 'react-router'
+import { Link, useNavigate, useLocation } from 'react-router'
 import { iniciarSesion } from '../services/authService'
 
-export default function Login() {
-  const [error, setError] = useState('')
+function Login() {
   const navigate = useNavigate()
-  // Evita recargar la página, autentica con el servicio y redirige según el rol.
-  const enviar = (event) => {
+  const location = useLocation()
+  const [correo, setCorreo] = useState('')
+  const [password, setPassword] = useState('')
+  const [error, setError] = useState('')
+  const [enviando, setEnviando] = useState(false)
+
+  // Espera el JWT del backend; una contraseña incorrecta nunca abre una sesión local.
+  const manejarEnvio = async (event) => {
     event.preventDefault()
-    const datos = new FormData(event.currentTarget)
+    setError('')
+    setEnviando(true)
     try {
-      const usuario = iniciarSesion(datos.get('correo'), datos.get('password'))
-      navigate(usuario.rol === 'admin' ? '/admin' : '/')
-    } catch (err) { setError(err.message) }
+      const usuario = await iniciarSesion(correo, password)
+      const regreso = location.state?.desde
+      navigate(regreso?.startsWith('/') && !regreso.startsWith('//') ? regreso : ['admin', 'vendedor'].includes(usuario.rol) ? '/admin' : '/', { replace: true })
+    } catch (err) {
+      setError(err.message || 'No se pudo iniciar sesión.')
+    } finally {
+      setEnviando(false)
+    }
   }
-  return <main><section className="formulario-container">
-    <Link to="/">Volver al inicio</Link><h1>Iniciar sesión</h1>
-    <form onSubmit={enviar}>
-      <label htmlFor="login-correo">Correo electrónico</label><input id="login-correo" name="correo" type="email" maxLength={100} autoComplete="username" required />
-      <label htmlFor="login-password">Contraseña</label><input id="login-password" name="password" type="password" minLength={4} maxLength={10} autoComplete="current-password" required />
-      {error && <p className="error" role="alert">{error}</p>}
-      <button type="submit">Iniciar sesión</button>
-    </form><p>¿No tienes cuenta? <Link to="/registro">Regístrate</Link></p>
-  </section></main>
+
+  return (
+    <>
+      <header><div className="logo"><Link to="/">Ferretería Los Maestros</Link></div></header>
+      <main>
+        <section className="formulario-container">
+          <Link to="/" className="volver-inicio">← Volver al inicio</Link>
+          <h1>Iniciar sesión</h1>
+          <form id="form-login" onSubmit={manejarEnvio}>
+            <label htmlFor="login-correo">Correo electrónico</label>
+            <input id="login-correo" name="correo" type="email" maxLength={100} required value={correo} onChange={(event) => setCorreo(event.target.value)} />
+            <label htmlFor="login-password">Contraseña</label>
+            <input id="login-password" name="password" type="password" autoComplete="current-password" maxLength={72} minLength={8} required value={password} onChange={(event) => setPassword(event.target.value)} />
+            {error && <p className="error" role="alert">{error}</p>}
+            <button type="submit" disabled={enviando}>{enviando ? 'Ingresando…' : 'Iniciar sesión'}</button>
+          </form>
+          <p>¿No tienes cuenta? <Link to="/registro">Regístrate</Link></p>
+        </section>
+      </main>
+    </>
+  )
 }
+
+export default Login
