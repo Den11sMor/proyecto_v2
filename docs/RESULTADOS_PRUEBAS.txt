@@ -59,8 +59,20 @@ ALCANCE
 La base probada es H2. El perfil MySQL está preparado y requiere validación
 con un servidor MySQL y las variables del equipo.
 No hay procesamiento de pagos ni envío de correo; pedidos y consultas sí se guardan.
-Estas comprobaciones fueron automatizadas. El grupo debe realizar su propia
-revisión manual siguiendo REVISION_MANUAL.md y ensayar GUIA_EXPOSICION.md.
-Durante la validación del 29 de noviembre no se crearon commits ni se subió código.
-La publicación posterior de la misma aplicación se realiza desde las ramas LuisDev;
-ver README.md y docs/INICIAR_PROYECTO.md para descargar ambos repositorios.
+Estas comprobaciones fueron automatizadas.
+Los resultados anteriores corresponden a la versión validada el 29 de noviembre.
+La aplicación completa se publica posteriormente en main de Den11sMor/proyecto_v2,
+con frontend y backend juntos. El material de estudio del equipo se conserva localmente.
+
+VALIDACIÓN DE LA ENTREGA UNIFICADA — 30 DE NOVIEMBRE DE 2026
+Se repitió la validación desde la carpeta del repositorio general que contiene
+frontend y backend juntos:
+- Maven verify: 67 pruebas correctas, sin fallos ni errores; JAR generado.
+- Vitest: 107 pruebas correctas en 25 archivos.
+- ESLint: sin errores ni advertencias.
+- Vite build: compilación de producción correcta.
+- Chrome/Playwright: 16 recorridos correctos contra la API real.
+La comprobación de navegador utilizó puertos de prueba separados para no ocupar
+la aplicación que el equipo tenía abierta. Los puertos normales siguen siendo
+5178 para React y 8088 para Spring Boot.
+El resumen está en evidencia/validacion-general-2026-11-30.json.

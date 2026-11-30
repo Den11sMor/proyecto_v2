@@ -1,0 +1,97 @@
+{
+  "fecha": "2026-11-30",
+  "backend": [
+    {
+      "suite": "cl.losmaestros.api.BackendIntegrationTest",
+      "pruebas": 26,
+      "fallos": 0,
+      "errores": 0
+    },
+    {
+      "suite": "cl.losmaestros.api.UsuariosContactoIntegrationTest",
+      "pruebas": 41,
+      "fallos": 0,
+      "errores": 0
+    }
+  ],
+  "react": {
+    "archivos": 30,
+    "pruebas": 107,
+    "fallos": 0
+  },
+  "eslint": {
+    "errores": 0,
+    "advertencias": 0
+  },
+  "build": "correcto",
+  "chrome": [
+    {
+      "prueba": "blogs, nosotros e imágenes cargan y el catálogo se adapta al teléfono",
+      "resultado": "expected"
+    },
+    {
+      "prueba": "admin inicia sesión y restaura el JWT mediante /me al recargar",
+      "resultado": "expected"
+    },
+    {
+      "prueba": "administrador crea, edita por PATCH y elimina un producto con persistencia real",
+      "resultado": "expected"
+    },
+    {
+      "prueba": "registra un cliente con perfil y rechaza un correo duplicado sin elevar su rol",
+      "resultado": "expected"
+    },
+    {
+      "prueba": "login inválido muestra el error HTTP y no abre una sesión",
+      "resultado": "expected"
+    },
+    {
+      "prueba": "el catálogo consulta la API y filtra nombres y categorías sin tildes",
+      "resultado": "expected"
+    },
+    {
+      "prueba": "carrito acumula, cambia cantidades, persiste al recargar y elimina artículos",
+      "resultado": "expected"
+    },
+    {
+      "prueba": "valida el stock actual al agregar y al cambiar cantidades sin perder el carrito",
+      "resultado": "expected"
+    },
+    {
+      "prueba": "pedido RETIRO descuenta stock, persiste y recorre estados válidos",
+      "resultado": "expected"
+    },
+    {
+      "prueba": "pedido DESPACHO descuenta stock, persiste y recorre estados válidos",
+      "resultado": "expected"
+    },
+    {
+      "prueba": "un pedido rechazado por stock conserva el carrito y no registra una compra",
+      "resultado": "expected"
+    },
+    {
+      "prueba": "cancelar un pedido repone stock una sola vez y mantiene su historial",
+      "resultado": "expected"
+    },
+    {
+      "prueba": "cliente y vendedor respetan permisos de rutas y endpoints reales",
+      "resultado": "expected"
+    },
+    {
+      "prueba": "salir borra el token, conserva el carrito y exige autenticación al volver al panel",
+      "resultado": "expected"
+    },
+    {
+      "prueba": "administración crea, edita y desactiva usuarios sin borrar su fila",
+      "resultado": "expected"
+    },
+    {
+      "prueba": "contacto guarda la consulta en la API y aparece en la bandeja del administrador",
+      "resultado": "expected"
+    }
+  ],
+  "puertos_prueba": {
+    "frontend": 15178,
+    "backend": 18088
+  }
+}
